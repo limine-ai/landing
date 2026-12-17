@@ -1,174 +1,275 @@
 <!DOCTYPE html>
-<html lang="es-AR">
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Limine · Integridad de pagos para el sistema de salud argentino</title>
-<meta name="description" content="IA para la auditoría de liquidaciones médicas. Máxima cobertura, máxima eficacia: auditamos el 100% de las líneas contra convenios y cartera, identificamos fraude y evitamos gasto improcedente. El motor propone; sus auditores deciden.">
+<title>Limine</title>
+<meta name="description" content="Limine.">
 <link rel="canonical" href="https://limine.ai/">
+<meta name="theme-color" content="#F2F3F5">
+<meta name="color-scheme" content="light">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Limine · Integridad de pagos para el sistema de salud argentino">
-<meta property="og:description" content="IA para la auditoría de liquidaciones médicas. Máxima cobertura, máxima eficacia. El motor propone; sus auditores deciden.">
+<meta property="og:title" content="Limine">
+<meta property="og:description" content="Limine.">
+<meta property="og:url" content="https://limine.ai/">
 <meta property="og:image" content="https://limine.ai/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:url" content="https://limine.ai/">
-<meta property="og:locale" content="es_AR">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#F2F3F5">
-<script>document.documentElement.classList.add("js");</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="b.css?v=202610011042">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/fonts/archivo-700-limine.woff2">
+<style>
+/* Archivo 700 (SIL Open Font License 1.1), recortada a las letras de «Limine». */
+@font-face { font-family: "Archivo"; font-style: normal; font-weight: 700; font-display: block; src: url(/assets/fonts/archivo-700-limine.woff2) format("woff2"); }
+:root { --ink: #0E1116; --gray-400: #7A8189; --gray-200: #C7CBD1; --paper: #F2F3F5; --accent: #45627E; --paso: 24px; }
+@media (max-width: 1023px) { :root { --paso: 22px; } }
+@media (max-width: 639px) { :root { --paso: 20px; } }
+html, body { margin: 0; padding: 0; overflow: hidden; overscroll-behavior: none; background: var(--paper); }
+html { height: 100vh; height: 100dvh; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { height: 100%; color: var(--ink); font-family: "Archivo", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; cursor: default; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+/* Sin JS: la misma grilla en CSS, con el claro alrededor de la marca */
+body::before { content: ""; position: fixed; inset: 0; background: radial-gradient(circle, var(--gray-200) 1.1px, transparent 1.7px) 50% 50% / var(--paso) var(--paso); -webkit-mask: radial-gradient(ellipse 230px 140px at 50% 50%, transparent 45%, #000 100%); mask: radial-gradient(ellipse 230px 140px at 50% 50%, transparent 45%, #000 100%); }
+.js body::before { display: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+h1 { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; display: inline-flex; align-items: center; line-height: 1; white-space: nowrap; font-size: clamp(28px, 24px + 1vw, 34px); font-weight: 700; color: var(--ink); }
+h1 svg { display: block; height: 1em; width: auto; fill: currentColor; }
+h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
+.vivo h1 { animation: aparecer .7s .15s cubic-bezier(.33, 0, .25, 1) both; }
+@keyframes aparecer { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .vivo h1 { animation: none; } }
+</style>
 </head>
-<!-- Limine · landing · dev/main via scripts/publicar.sh y promover.sh -->
-<body data-contacto="pedrolandin@gmail.com" data-asunto="Quiero usar Limine">
+<body>
+<canvas id="campo" aria-hidden="true"></canvas>
+<h1><svg viewBox="20 18 60 54" aria-hidden="true"><polygon points="26,24 48,24 48,66 38,66"/><polygon points="74,24 52,24 52,66 62,66"/></svg><span>Limine</span></h1>
+<script>
+/* Limine · umbral: un campo suave bajo la grilla; cada punto que lo supera se resuelve. */
+(function () {
+  "use strict";
+  var raiz = document.documentElement, lienzo = document.getElementById("campo"), marca = document.querySelector("h1");
+  var ctx = lienzo.getContext && lienzo.getContext("2d");
+  if (!ctx) return;
 
-<div class="escena" id="escena">
+  // Puntos: reposo (gris), umbral (azul), resuelto (tinta)
+  var R0 = 1.1, R1 = 2.2, R2 = 2.7;
+  var UMBRAL = 0.68, BANDA = 0.44, TAU = 0.22;  // BANDA: media banda azul, en fracción del paso
+  var INTRO = 2, U_INICIO = 1.1, T_QUIETO = 215;
+  var CLARO_IN = 28, CLARO_OUT = 110;          // px alrededor de la marca
+  var BUMP_R = 160, BUMP_B = 0.9;              // el puntero eleva el campo
 
-  <header class="barra">
-    <a class="lockup" href="#" aria-label="Limine, inicio"><svg viewBox="20 18 60 54" aria-hidden="true"><polygon points="26,24 48,24 48,66 38,66"/><polygon points="74,24 52,24 52,66 62,66"/></svg><span class="wordmark">Limine</span></a>
-    <span class="barra__tag">Integridad de pagos · Sistema de salud argentino</span>
-    <a class="btn btn--ink" href="#implementacion" data-cta="mail">Quiero usarlo</a>
-  </header>
+  // Ondas viajeras: ángulo (grados), longitud (px), velocidad (px/s), fase, amplitud
+  var ONDAS = [[18, 860, 9, 0.3, 1], [139, 620, 12, 2.1, 0.9], [253, 470, 8, 4.4, 0.75], [304, 370, 13, 1.2, 0.5]];
+  var NO = ONDAS.length, ONDA = new Float64Array(NO * 4), SUMA = 0;
+  for (var o = 0; o < NO; o++) {
+    var w = ONDAS[o], k = 2 * Math.PI / w[1], a = w[0] * Math.PI / 180;
+    ONDA[o * 4] = k * Math.cos(a); ONDA[o * 4 + 1] = k * Math.sin(a); ONDA[o * 4 + 2] = k * w[2]; ONDA[o * 4 + 3] = w[3];
+    SUMA += w[4];
+  }
+  var AMP = new Float64Array(NO);
+  for (o = 0; o < NO; o++) AMP[o] = ONDAS[o][4] * 0.5 / SUMA;
+  // Deformación lenta del dominio, para que no haya rayas ni retícula
+  var DW = 80, DK1 = 2 * Math.PI / 980, DK2 = 2 * Math.PI / 1130, DV1 = 0.05, DV2 = 0.037;
 
-  <div class="titular">
-    <div class="titular__texto">
-      <h1><span class="h1a entra">IA para la auditoría de liquidaciones médicas.</span><span class="h1b valor entra">Máxima cobertura, máxima eficacia.</span></h1>
-      <p class="titular__linea entra">Validamos contra convenios y cartera, identificamos fraude y evitamos gasto improcedente. El motor propone; sus auditores deciden.</p>
-    </div>
-    <div class="cifras entra" aria-label="Cifras">
-      <div class="cifra entra"><span class="cifra__n">100%</span><span class="cifra__t">De las líneas, revisadas</span></div>
-      <div class="cifra entra"><span class="cifra__n valor">4x</span><span class="cifra__t">Retorno garantizado <span class="info"><button type="button" class="info__btn" aria-label="Cómo funciona la garantía de 4x">i</button><span class="info__texto" role="tooltip">La calibración de la oportunidad es gratuita. Después, lo que pagan nunca supera un cuarto del ahorro generado.</span></span></span></div>
-      <div class="cifra entra"><span class="cifra__n">0</span><span class="cifra__t">Integraciones para empezar</span></div>
-    </div>
-  </div>
+  // Colores: tramo gris→azul→tinta, interpolado en OKLab
+  var PASOS = 8, NL = 2 * PASOS + 1, NA = 6, COLOR = [];
+  function lin(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  function gam(c) { c = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055; return Math.round(Math.max(0, Math.min(1, c)) * 255); }
+  function lab(h) {
+    var r = lin(parseInt(h.substr(1, 2), 16)), g = lin(parseInt(h.substr(3, 2), 16)), b = lin(parseInt(h.substr(5, 2), 16));
+    var l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  }
+  function rgb(c) {
+    var l = Math.pow(c[0] + 0.3963377774 * c[1] + 0.2158037573 * c[2], 3), m = Math.pow(c[0] - 0.1055613458 * c[1] - 0.0638541728 * c[2], 3), s = Math.pow(c[0] - 0.0894841775 * c[1] - 1.291485548 * c[2], 3);
+    return "rgb(" + gam(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s) + "," + gam(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s) + "," + gam(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s) + ")";
+  }
+  (function () {
+    var t = [lab("#C7CBD1"), lab("#45627E"), lab("#0E1116")];
+    for (var i = 0; i < NL; i++) {
+      var tramo = i < PASOS ? 0 : 1, f = (i - tramo * PASOS) / PASOS, A = t[tramo], B = t[Math.min(2, tramo + 1)];
+      COLOR.push(rgb([A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, A[2] + (B[2] - A[2]) * f]));
+    }
+  })();
 
-  <div class="lienzo entra" id="lienzo">
-    <div class="trama" id="trama" role="img" aria-label="Millones de líneas pagadas por mes: en gris las que nadie revisó, en rojo las que esconden fraude o desperdicio y se pagaron igual; la franja marca la muestra que la auditoría alcanza a mirar.">
-      <div class="cobertura" id="cobertura" aria-hidden="true"><span class="cobertura__rotulo">Limine audita el 100% de las líneas</span></div>
-      <div class="muestra"><span class="muestra__rotulo">Lo que la auditoría alcanza a mirar</span></div>
-    </div>
-    <div class="tip" id="tip" role="status" aria-live="polite" hidden><span class="tip__k"></span><span class="tip__titulo"></span><span class="tip__t"></span><div class="tip__dist" id="tip-dist" hidden></div></div>
-  </div>
+  // Estado de la grilla (arreglos tipados, sin asignaciones por cuadro)
+  var W = 0, H = 0, dpr = 1, paso = 24, cx = 0, cy = 0, esc = 1, cols = 0, filas = 0, n = 0, cap = 0;
+  var px, py, val, est, rad, mR, aN, llave, orden, cuenta = new Int32Array(NL * NA + 1);
+  var sembrar = true, tiempo = 0, edad = 0, umbral = U_INICIO;
 
-  <nav class="capitulos" id="capitulos" aria-label="Capítulos">
-    <button type="button" class="cap entra" data-cap="limine"><span class="n">01</span><span class="t">Limine</span></button>
-    <button type="button" class="cap entra" data-cap="ahorro"><span class="n">02</span><span class="t">Oportunidades de ahorro</span></button>
-    <button type="button" class="cap entra" data-cap="producto"><span class="n">03</span><span class="t">Nuestro producto</span></button>
-    <button type="button" class="cap entra" data-cap="auditores"><span class="n">04</span><span class="t">Colaboración</span></button>
-    <button type="button" class="cap entra" data-cap="implementacion"><span class="n">05</span><span class="t">Implementación</span></button>
-  </nav>
+  // El claro: dos elipses alrededor de la marca (adentro vacío, afuera la grilla entera)
+  function medir() {
+    var r = marca.getBoundingClientRect();
+    var mx = (r.left + r.right) / 2, my = (r.top + r.bottom) / 2, hw = r.width / 2, hh = r.height / 2;
+    var m = Math.max(0.7, Math.min(1, W / 1000));  // en pantallas angostas, un claro más ceñido
+    var a1 = hw + (CLARO_IN + 12) * m, b1 = hh + (CLARO_IN + 6) * m, a2 = hw + (CLARO_OUT + 20) * m, b2 = hh + (CLARO_OUT + 10) * m;
+    for (var i = 0; i < n; i++) {
+      var dx = px[i] - mx, dy = py[i] - my, f;
+      var e1 = Math.sqrt(dx * dx / (a1 * a1) + dy * dy / (b1 * b1)), e2 = Math.sqrt(dx * dx / (a2 * a2) + dy * dy / (b2 * b2));
+      if (e1 <= 1) f = 0; else if (e2 >= 1) f = 1; else { f = (1 - 1 / e1) / (1 / e2 - 1 / e1); f = f * f * (3 - 2 * f); }
+      // se achica primero; la opacidad cede solo al final, para no inventar grises
+      mR[i] = 0.2 + 0.8 * f;
+      aN[i] = Math.round(Math.min(1, 1.8 * f) * NA);
+    }
+  }
 
-  <aside class="panel" id="panel" aria-live="polite" hidden>
-    <div class="panel__asa" aria-hidden="true"></div>
-    <div class="panel__cab"><span class="panel__num" id="panel-num">01 · Limine</span><button type="button" class="panel__cerrar" id="panel-cerrar" aria-label="Cerrar">×</button></div>
-    <div class="panel__cuerpo" id="panel-cuerpo">
+  function construir() {
+    W = lienzo.clientWidth || window.innerWidth; H = lienzo.clientHeight || window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    lienzo.width = Math.round(W * dpr); lienzo.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paso = W >= 1024 ? 24 : W >= 640 ? 22 : 20;
+    cx = W / 2; cy = H / 2;
+    esc = Math.max(0.62, Math.min(1.3, Math.sqrt(W * H) / 1150));
+    var mx = Math.ceil((cx + R2) / paso), my = Math.ceil((cy + R2) / paso);
+    cols = 2 * mx + 1; filas = 2 * my + 1; n = cols * filas;
+    if (n > cap) {
+      cap = Math.ceil(n * 1.25);
+      px = new Float32Array(cap); py = new Float32Array(cap); val = new Float32Array(cap); est = new Float32Array(cap);
+      rad = new Float32Array(cap); mR = new Float32Array(cap); aN = new Uint8Array(cap); llave = new Uint16Array(cap); orden = new Int32Array(cap);
+    }
+    for (var f = 0, i = 0; f < filas; f++) {
+      var y = Math.round((cy + (f - my) * paso) * dpr) / dpr;
+      for (var c = 0; c < cols; c++, i++) { px[i] = Math.round((cx + (c - mx) * paso) * dpr) / dpr; py[i] = y; }
+    }
+    medir();
+    sembrar = true;
+  }
 
-      <section class="hoja" data-cap="limine" data-nombre="Limine">
-        <h2>Un motor de IA que audita el 100% de sus liquidaciones, antes de pagarlas.</h2>
-        <p>Cada línea se valida contra sus convenios y contra la historia estadística de su propia cartera. Cuando algo no cierra, el motor no tira una alarma: arma el caso, con la cláusula o la comparación que lo sostiene y con el monto. Y la decisión es siempre de sus auditores.</p>
-        <div class="bloque">
-          <h3>Construido por un equipo de tecnología y datos, con amplia experiencia en la región.</h3>
-          <div class="perfiles">
-            <div class="perfil"><a class="perfil__n" href="https://www.linkedin.com/in/pedro-landin/" target="_blank" rel="noopener" aria-label="Pedro Landín en LinkedIn">Pedro Landín <svg class="in" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.45-2.13 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.55V9h3.57v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg></a><span class="perfil__r">Cofundador y CEO</span><span class="perfil__d">Bain &amp; Company, Rappi y Addi. Economista (UTDT).</span></div>
-            <div class="perfil"><a class="perfil__n" href="https://www.linkedin.com/in/ramiro-oliverio-fernandez/" target="_blank" rel="noopener" aria-label="Ramiro Fernández en LinkedIn">Ramiro Fernández <svg class="in" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.45-2.13 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.55V9h3.57v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg></a><span class="perfil__r">Cofundador y CTO</span><span class="perfil__d">Arquitectura de datos en Addi, Rappi, GCBA y CONICET. Docente en la UBA.</span></div>
-          </div>
-          <div class="logos"><img src="assets/logos/bain.svg" alt="Bain &amp; Company" class="l-bain"><img src="assets/logos/rappi.svg" alt="Rappi" class="l-rappi"><img src="assets/logos/addi.svg" alt="Addi" class="l-addi"><img src="assets/logos/conicet.svg" alt="CONICET" class="l-conicet"><img src="assets/logos/gcba.svg" alt="Ciudad de Buenos Aires" class="l-gcba"><img src="assets/logos/uba.svg" alt="UBA" class="l-uba"></div>
-        </div>
-      </section>
+  // Puntero: un bulto suave que se desliza
+  var pAct = false, pX = 0, pY = 0, bX = 0, bY = 0, fuerza = 0, tMov = 0;
+  function apuntar(x, y) { pAct = true; pX = x; pY = y; tMov = performance.now(); }
+  function soltar() { pAct = false; }
 
-      <section class="hoja" data-cap="ahorro" data-nombre="Oportunidades de ahorro">
-        <h2>Los modelos actuales fallan en escala, incluso ante casos típicos.</h2>
-        <p>Su equipo audita por muestra, porque revisar todo a mano es imposible. Así se ve en cualquier cartera:</p>
-        <div class="hallazgos">
-          <div class="hallazgo"><svg viewBox="0 0 64 40" aria-hidden="true"><rect x="12" y="26" width="12" height="12" class="gris"/><rect x="40" y="26" width="12" height="12" class="gris"/><rect x="40" y="4" width="12" height="22" class="rojo"/><line x1="6" y1="38.5" x2="58" y2="38.5"/></svg><span class="t">Cantidades infladas</span><span class="d">40 jeringas en una cirugía que usa 12.</span></div>
-          <div class="hallazgo"><svg viewBox="0 0 64 40" aria-hidden="true"><rect x="5" y="7" width="36" height="26" rx="2"/><rect x="11" y="16" width="7" height="8" class="gris"/><rect x="20" y="16" width="7" height="8" class="gris"/><rect x="29" y="16" width="7" height="8" class="gris"/><rect x="50" y="16" width="7" height="8" class="rojo"/><line x1="41" y1="20" x2="50" y2="20" class="rojo-linea"/></svg><span class="t">Doble cobro del módulo</span><span class="d">Descartables facturados aparte del módulo que ya los incluye.</span></div>
-          <div class="hallazgo"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M10 6h16l6 6v22H10z"/><line x1="15" y1="18" x2="27" y2="18"/><line x1="15" y1="23" x2="27" y2="23"/><line x1="15" y1="28" x2="23" y2="28"/><path d="M30 10h16l6 6v22H30z" class="rojo-linea"/><line x1="35" y1="22" x2="47" y2="22" class="rojo-linea"/><line x1="35" y1="27" x2="47" y2="27" class="rojo-linea"/><line x1="35" y1="32" x2="43" y2="32" class="rojo-linea"/></svg><span class="t">Cuentas duplicadas</span><span class="d">La misma sesión, cobrada dos veces con 40 días de diferencia.</span></div>
-          <div class="hallazgo"><svg viewBox="0 0 64 40" aria-hidden="true"><rect x="8" y="10" width="48" height="26" rx="2"/><line x1="8" y1="17" x2="56" y2="17"/><rect x="12" y="21" width="8" height="3" class="gris"/><rect x="12" y="26" width="8" height="3" class="gris"/><rect x="12" y="31" width="8" height="3" class="gris"/><rect x="26" y="21" width="8" height="3" class="gris"/><rect x="26" y="26" width="8" height="3" class="gris"/><rect x="40" y="1" width="8" height="3" class="rojo"/><rect x="40" y="5" width="8" height="3" class="rojo"/><rect x="40" y="21" width="8" height="3" class="rojo"/><rect x="40" y="26" width="8" height="3" class="rojo"/><rect x="40" y="31" width="8" height="3" class="rojo"/></svg><span class="t">Agenda imposible</span><span class="d">55 consultas facturadas en un solo día de consultorio.</span></div>
-          <div class="hallazgo"><svg viewBox="0 0 64 40" aria-hidden="true"><rect x="4" y="12" width="9" height="16" class="gris"/><rect x="15" y="12" width="9" height="16" class="gris"/><rect x="26" y="12" width="9" height="16" class="gris"/><rect x="37" y="12" width="9" height="16" class="gris"/><rect x="48" y="12" width="9" height="16" class="rojo"/><path d="M50 6l7-4 0 8" class="rojo-linea"/><line x1="4" y1="32" x2="58" y2="32"/></svg><span class="t">Pensión sobre el alta</span><span class="d">Pensión completa facturada el día del alta.</span></div>
-          <div class="hallazgo"><svg viewBox="0 0 64 40" aria-hidden="true"><line x1="6" y1="16" x2="58" y2="16" stroke-dasharray="3 3"/><rect x="14" y="16" width="14" height="20" class="gris"/><rect x="38" y="16" width="14" height="20" class="gris"/><rect x="38" y="6" width="14" height="10" class="rojo"/><line x1="6" y1="36.5" x2="58" y2="36.5"/></svg><span class="t">Precio sobre la referencia</span><span class="d">Medicamento a precio de marca cuando el convenio paga valor de referencia.</span></div>
-          <div class="hallazgo"><svg viewBox="0 0 64 40" aria-hidden="true"><line x1="4" y1="22" x2="60" y2="22"/><path d="M12 14v16M12 14h4M12 30h4"/><path d="M40 14v16M40 14h-4M40 30h-4"/><circle cx="26" cy="22" r="3" class="gris"/><circle cx="52" cy="22" r="3.5" class="rojo"/></svg><span class="t">Fuera de ventana</span><span class="d">Práctica realizada a los 65 días de una orden válida por 60.</span></div>
-          <div class="hallazgo"><svg viewBox="0 0 64 40" aria-hidden="true"><rect x="10" y="8" width="16" height="28" class="gris"/><rect x="38" y="24" width="16" height="12" class="gris"/><path d="M28 12l8 6-8 6" class="rojo-linea"/><line x1="4" y1="36.5" x2="60" y2="36.5"/></svg><span class="t">Cuenta inconsistente</span><span class="d">Quirófano de máxima complejidad en una cirugía de porte menor.</span></div>
-        </div>
-        <p class="pista">Pase el mouse por los puntos rojos: cada uno es un caso.</p>
-      </section>
+  function calcular(dt) {
+    var t = tiempo, inv = 1 / esc, i, o, x, y, qx, qy, s;
+    var kE = sembrar ? 1 : 1 - Math.exp(-dt / TAU);
+    var hay = fuerza > 0.002, R2b = BUMP_R * BUMP_R, B = BUMP_B * fuerza;
+    var d1 = t * DV1, d2 = t * DV2;
+    for (i = 0; i < n; i++) {
+      x = (px[i] - cx) * inv; y = (py[i] - cy) * inv;
+      qx = x + DW * Math.sin(y * DK1 + d1 + 1.7);
+      qy = y + DW * Math.sin(x * DK2 - d2 + 4.1);
+      s = 0.5;
+      for (o = 0; o < NO; o++) s += AMP[o] * Math.sin(ONDA[o * 4] * qx + ONDA[o * 4 + 1] * qy - ONDA[o * 4 + 2] * inv * t + ONDA[o * 4 + 3]);
+      if (hay) {
+        x = px[i] - bX; y = py[i] - bY; qx = x * x + y * y;
+        if (qx < R2b) { qx = 1 - qx / R2b; s += B * qx * qx; }
+      }
+      val[i] = s;
+    }
+    // Distancia al umbral, en px, por diferencias centrales entre vecinos
+    var h = BANDA * paso, u = umbral;
+    cuenta.fill(0);
+    for (var f = 0; f < filas; f++) {
+      for (var c = 0; c < cols; c++) {
+        i = f * cols + c;
+        var iz = c > 0 ? i - 1 : i, de = c < cols - 1 ? i + 1 : i, ar = f > 0 ? i - cols : i, ab = f < filas - 1 ? i + cols : i;
+        var gx = (val[de] - val[iz]) / ((de - iz) * paso), gy = (val[ab] - val[ar]) / ((ab - ar) / cols * paso);
+        var d = (val[i] - u) / Math.sqrt(gx * gx + gy * gy + 1e-12);
+        var meta = d > h ? 2 : d < -h ? 0 : 1;
+        var e = est[i] += (meta - est[i]) * kE;
+        rad[i] = (e <= 1 ? R0 + (R1 - R0) * e : R1 + (R2 - R1) * (e - 1)) * mR[i];
+        if (aN[i]) { var k = Math.round(e * PASOS) * NA + aN[i] - 1; llave[i] = k; cuenta[k + 1]++; }
+      }
+    }
+    sembrar = false;
+  }
 
-      <section class="hoja" data-cap="producto" data-nombre="Nuestro producto">
-        <h2>Un sistema operativo de agentes de auditoría, sobre una plataforma propia.</h2>
-        <div class="eje">
-          <div class="eje__cab"><span class="eje__k">Eje 01</span><h3>Los agentes</h3><span class="eje__s">Auditan el 100% de las líneas, en cada ciclo.</span></div>
-          <ul class="items">
-            <li><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 9l10-5 10 5-10 5z"/><path d="M4 14l10 5 10-5"/><path d="M4 19l10 5 10-5"/></svg><span><b>Preparan la data</b>Tipifican, agrupan por episodio y resuelven cada prestador a su convenio.</span></li>
-            <li><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="4" y="4" width="20" height="20" rx="2"/><path d="M14 9v10M9 14h10" class="acento"/></svg><span><b>Proponen reglas nuevas</b>Leen sus convenios y detectan patrones repetidos. Ninguna corre sin aprobación.</span></li>
-            <li><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 7h18M5 14h18M5 21h18"/><path d="M8 5l2 2-2 2M8 12l2 2-2 2M8 19l2 2-2 2" class="acento"/></svg><span><b>Ejecutan las reglas</b>Contra el convenio, contra su cartera y sobre lo que solo se ve en combinación.</span></li>
-          </ul>
-        </div>
-        <div class="loop" aria-hidden="true"><span class="loop__i">→ Reglas vigentes, con umbral</span><span class="loop__i">← Resultados y precisión medida</span><span class="loop__c">Cada ciclo, una vuelta</span></div>
-        <div class="eje">
-          <div class="eje__cab"><span class="eje__k">Eje 02</span><h3>La plataforma</h3><span class="eje__s">Gestión de convenios y reglas.</span></div>
-          <ul class="items">
-            <li><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6 6h16v16H6z"/><path d="M10 11h8M10 15h8M10 19h5"/></svg><span><b>Reglas escritas y legibles</b>Qué cláusula aplica, qué umbral usa, qué débito propone.</span></li>
-            <li><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="10"/><path d="M9 14l3.5 3.5L19 11" class="acento"/></svg><span><b>Probadas antes de correr</b>Calibradas sobre su historia; corren recién cuando su precisión medida supera el piso acordado.</span></li>
-            <li><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="8" cy="7" r="3"/><circle cx="8" cy="21" r="3"/><circle cx="20" cy="14" r="3" class="acento-fill"/><path d="M8 10v8M10.5 8.5l7 4M10.5 19.5l7-4"/></svg><span><b>Versionadas y a la vista</b>Su auditor ve cada regla con su precisión medida, y la calibra.</span></li>
-          </ul>
-        </div>
-      </section>
+  var DOSPI = 2 * Math.PI;
+  function dibujar() {
+    var i, k, nk = NL * NA;
+    for (k = 1; k <= nk; k++) cuenta[k] += cuenta[k - 1];
+    for (i = 0; i < n; i++) if (aN[i]) orden[cuenta[llave[i]]++] = i;
+    // tras el reparto, cuenta[k] marca el fin del grupo k
+    ctx.clearRect(0, 0, W, H);
+    var ini = 0, ultimoNivel = -1;
+    for (k = 0; k < nk; k++) {
+      var fin = cuenta[k];
+      if (fin > ini) {
+        var nivel = (k / NA) | 0;
+        if (nivel !== ultimoNivel) { ctx.fillStyle = COLOR[nivel]; ultimoNivel = nivel; }
+        ctx.globalAlpha = (k % NA + 1) / NA;
+        ctx.beginPath();
+        for (var j = ini; j < fin; j++) {
+          i = orden[j]; var x = px[i], y = py[i], r = rad[i];
+          ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, DOSPI);
+        }
+        ctx.fill();
+      }
+      ini = fin;
+    }
+    ctx.globalAlpha = 1;
+  }
 
-      <section class="hoja" data-cap="auditores" data-nombre="Colaboración">
-        <h2>El motor propone. Sus auditores deciden, siempre.</h2>
-        <p>Ningún caso llega como una alarma. Llega con la regla que lo marcó, la cláusula o la comparación que lo sostiene, y el monto. Su auditor decide en minutos, y cada veredicto vuelve a la plataforma.</p>
-        <div class="bloque">
-          <span class="bloque__k">Lo que reciben ustedes</span>
-          <div class="recibe"><span class="recibe__n">01</span><span><b>Reportes por prestador y por práctica</b>Dónde está el desvío y cuánto vale.</span></div>
-          <div class="recibe"><span class="recibe__n">02</span><span><b>Cada regla a la vista, calibrable</b>Con su precisión medida: ajustan umbrales y apagan lo que no quieren.</span></div>
-          <div class="recibe"><span class="recibe__n">03</span><span><b>Un archivo por ciclo, línea por línea</b>Cada línea con su veredicto, su regla y su evidencia.</span></div>
-        </div>
-        <div class="caso">
-          <div class="caso__cab"><span>Así llega un caso · datos sintéticos</span><span>Decisión: su auditor</span></div>
-          <h3>Descartables facturados aparte del módulo quirúrgico</h3>
-          <div class="caso__fila"><span class="k">Regla</span><span>Inclusiones del módulo: el módulo ya incluye descartables.</span></div>
-          <div class="caso__fila"><span class="k">Fuente</span><span>Convenio, Anexo I, cláusula 4.2. [Cláusula de ejemplo]</span></div>
-          <div class="caso__fila"><span class="k">Comparación</span><span>40 unidades contra 12 de mediana en 318 casos comparables de su cartera.</span></div>
-          <div class="caso__fila"><span class="k">Ahorro</span><span class="monto">$ 1.240.500</span></div>
-        </div>
-      </section>
+  // Bucle: tope de 60 fps; si el cuadro no entra en el presupuesto, baja a 30
+  var raf = 0, ultimo = 0, carga = 0, lento = false, sucio = false;
+  function cuadro(ahora) {
+    raf = requestAnimationFrame(cuadro);
+    var dt = (ahora - ultimo) / 1000;
+    if (dt < (lento ? 0.03 : 0.0125)) return;
+    ultimo = ahora;
+    if (dt > 0.05) dt = 0.05;
+    var t0 = performance.now();
+    if (sucio) { construir(); sucio = false; }
+    tiempo += dt; edad += dt;
+    var p = Math.min(1, edad / INTRO), q = 1 - p;
+    umbral = UMBRAL + (U_INICIO - UMBRAL) * q * q * q;
+    if (pAct && ahora - tMov > 2500) pAct = false;  // puntero quieto: el campo se relaja
+    var kp = 1 - Math.exp(-dt / 0.09);
+    if (pAct && fuerza < 0.01) { bX = pX; bY = pY; }
+    bX += (pX - bX) * kp; bY += (pY - bY) * kp;
+    fuerza += ((pAct ? 1 : 0) - fuerza) * (1 - Math.exp(-dt / (pAct ? 0.16 : 0.2)));
+    calcular(dt); dibujar();
+    carga = carga * 0.95 + (performance.now() - t0) * 0.05;
+    if (!lento && carga > 12) lento = true; else if (lento && carga < 5) lento = false;
+  }
+  function arrancar() { if (!raf && !document.hidden) { ultimo = performance.now(); raf = requestAnimationFrame(cuadro); } }
+  function parar() { if (raf) cancelAnimationFrame(raf); raf = 0; }
 
-      <section class="hoja" data-cap="implementacion" data-nombre="Implementación">
-        <h2>Resultados en semanas, sin un proyecto de sistemas.</h2>
-        <p>La entrada es un diagnóstico gratuito sobre sus cuentas ya pagadas: sin integración, sin datos clínicos y sin fee. En pocas semanas, hablamos con sus números sobre la mesa.</p>
-        <div class="bloque">
-          <div class="recibe"><span class="recibe__n">01</span><span><b>Sin cambiar de sistema</b>Un export en el formato que su sistema ya sabe hacer.</span></div>
-          <div class="recibe"><span class="recibe__n">02</span><span><b>Calibrado a sus convenios</b>Las reglas se leen de sus contratos y se prueban sobre su historia antes de correr.</span></div>
-          <div class="recibe"><span class="recibe__n">03</span><span><b>Resultados en semanas</b>Casos con evidencia, validados por sus auditores, y la medida de lo que se escapa por mes.</span></div>
-        </div>
-        <div class="cierre">
-          <h3>Descubra cuánto se está escapando en sus cuentas.</h3>
-          <p>Sin compromiso. Respondemos en 24 horas.</p>
-          <div class="acciones"><a class="btn btn--papel" href="#implementacion" data-cta="mail">Quiero usarlo</a><span class="mail" data-mail-texto>pedrolandin@gmail.com</span></div>
-          <p class="cierre__nota">La calibración de la oportunidad es gratuita. Después, lo que pagan nunca supera un cuarto del ahorro generado.</p>
-        </div>
-      </section>
+  // Movimiento reducido: un instante fijo y compuesto, sin bucle
+  var mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  var quieto = !!(mq && mq.matches);
+  function fijo() { construir(); tiempo = T_QUIETO; umbral = UMBRAL; fuerza = 0; edad = INTRO; calcular(0); dibujar(); }
 
-    </div>
-    <div class="panel__nav">
-      <button type="button" class="panel__ant" id="panel-ant">← Anterior</button>
-      <span class="panel__pos" id="panel-pos">01 / 05</span>
-      <button type="button" class="panel__sig" id="panel-sig">Siguiente →</button>
-    </div>
-  </aside>
+  function alCambiar() {
+    if (quieto) { fijo(); return; }
+    sucio = true;
+    if (!raf) { construir(); sucio = false; calcular(0); dibujar(); }
+  }
+  var espera = 0;
+  window.addEventListener("resize", function () {
+    if (!quieto) sucio = true;
+    clearTimeout(espera); espera = setTimeout(alCambiar, 120);
+  });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (n) { medir(); if (quieto) { calcular(0); dibujar(); } } });
 
-  <footer class="pie entra">
-    <span>© 2026 Limine · Buenos Aires</span>
-    <span class="pie__pista" id="pie-pista">Recorra los capítulos con ← →</span>
-    <a class="pie__in" href="https://www.linkedin.com/in/pedro-landin/" target="_blank" rel="noopener" aria-label="LinkedIn"><svg class="in" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.45-2.13 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.55V9h3.57v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg> LinkedIn</a>
-  </footer>
+  document.addEventListener("visibilitychange", function () { if (document.hidden) parar(); else if (!quieto) arrancar(); });
+  if (mq) {
+    var cambio = function () { quieto = mq.matches; if (quieto) { parar(); fijo(); } else { edad = INTRO; arrancar(); } };
+    if (mq.addEventListener) mq.addEventListener("change", cambio); else if (mq.addListener) mq.addListener(cambio);
+  }
 
-</div>
+  // Puntero: mouse y lápiz por pointer events; el dedo por touch events (siguen llegando aunque el navegador tome el gesto)
+  var tactil = "ontouchstart" in window, pas = { passive: true };
+  window.addEventListener("pointermove", function (e) { if (!(tactil && e.pointerType === "touch")) apuntar(e.clientX, e.clientY); }, pas);
+  window.addEventListener("pointerdown", function (e) { if (!(tactil && e.pointerType === "touch")) apuntar(e.clientX, e.clientY); }, pas);
+  window.addEventListener("pointerup", function (e) { if (e.pointerType === "touch" && !tactil) soltar(); }, pas);
+  window.addEventListener("pointercancel", function (e) { if (e.pointerType !== "mouse" && !tactil) soltar(); }, pas);
+  window.addEventListener("pointerout", function (e) { if (!e.relatedTarget && e.pointerType !== "touch") soltar(); }, pas);
+  window.addEventListener("blur", soltar);
+  if (tactil) {
+    var toque = function (e) { var t = e.touches[0]; if (t) apuntar(t.clientX, t.clientY); else soltar(); };
+    window.addEventListener("touchstart", toque, pas); window.addEventListener("touchmove", toque, pas);
+    window.addEventListener("touchend", toque, pas); window.addEventListener("touchcancel", toque, pas);
+  }
 
-<!-- Analítica de Vercel: sin cookies, sin datos personales. Hay que activarla en el panel del proyecto. -->
+  // Primer cuadro sincrónico: la grilla gris ya está antes de pintar
+  if (quieto) fijo(); else { construir(); calcular(0); dibujar(); }
+  raiz.classList.add("js", "vivo");
+  if (!quieto) arrancar();
+})();
+</script>
+<!-- Analítica de Vercel: sin cookies, sin datos personales. -->
 <script defer src="/_vercel/insights/script.js"></script>
-<script src="b.js?v=202610011042" defer></script>
 </body>
 </html>
