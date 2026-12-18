@@ -30,6 +30,7 @@ body { height: 100%; color: var(--ink); font-family: "Archivo", "Helvetica Neue"
 /* Sin JS: la misma grilla en CSS, con el claro alrededor de la marca */
 body::before { content: ""; position: fixed; inset: 0; background: radial-gradient(circle, var(--gray-200) 1.1px, transparent 1.7px) 50% 50% / var(--paso) var(--paso); -webkit-mask: radial-gradient(ellipse 230px 140px at 50% 50%, transparent 45%, #000 100%); mask: radial-gradient(ellipse 230px 140px at 50% 50%, transparent 45%, #000 100%); }
 .js body::before { display: none; }
+.tira body { cursor: grabbing; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 h1 { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; display: inline-flex; align-items: center; line-height: 1; white-space: nowrap; font-size: clamp(28px, 24px + 1vw, 34px); font-weight: 700; color: var(--ink); }
 h1 svg { display: block; height: 1em; width: auto; fill: currentColor; }
@@ -50,28 +51,33 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
   var ctx = lienzo.getContext && lienzo.getContext("2d");
   if (!ctx) return;
 
-  // Puntos: reposo (gris), umbral (azul), resuelto (tinta)
-  var R0 = 1.1, R1 = 2.2, R2 = 2.7;
-  var UMBRAL = 0.68, BANDA = 0.44, TAU = 0.22;  // BANDA: media banda azul, en fracción del paso
-  var INTRO = 2, U_INICIO = 1.1, T_QUIETO = 215;
+  // Puntos: reposo (gris), umbral (azul), resuelto (tinta: borde → núcleo)
+  var R0 = 1.1, R1 = 2.2, R2 = 2.3, R3 = 3.2, HONDO = 2.2;  // HONDO: pasos hasta el núcleo
+  var UMBRAL = 0.669, U_OSC = 0.012, BANDA = 0.44, HIST = 0.12, HV = 0.008, TAU = 0.22;  // BANDA, HIST: en fracción del paso
+  var POP_A = 0.35, POP_T = 0.16;              // al resolverse, un leve pulso
+  var INTRO = 2, U_INICIO = 1.1, T_QUIETO = 153;
   var CLARO_IN = 28, CLARO_OUT = 110;          // px alrededor de la marca
   var BUMP_R = 160, BUMP_B = 0.9;              // el puntero eleva el campo
 
-  // Ondas viajeras: ángulo (grados), longitud (px), velocidad (px/s), fase, amplitud
-  var ONDAS = [[18, 860, 9, 0.3, 1], [139, 620, 12, 2.1, 0.9], [253, 470, 8, 4.4, 0.75], [304, 370, 13, 1.2, 0.5]];
-  var NO = ONDAS.length, ONDA = new Float64Array(NO * 4), SUMA = 0;
+  // Ondas viajeras: ángulo (grados), longitud (px), velocidad (px/s), fase, amplitud, respiración (rad/s)
+  var ONDAS = [[18, 860, 30, 0.3, 1, 0.31], [161, 640, 38, 2.1, 0.9, 0.23], [247, 480, 27, 4.4, 0.75, 0.37], [331, 380, 44, 1.2, 0.5, 0.29], [92, 560, 33, 5.3, 0.45, 0.41]];
+  var NO = ONDAS.length, ONDA = new Float64Array(NO * 4), SUMA = 0, RESP = 0.3;
   for (var o = 0; o < NO; o++) {
     var w = ONDAS[o], k = 2 * Math.PI / w[1], a = w[0] * Math.PI / 180;
     ONDA[o * 4] = k * Math.cos(a); ONDA[o * 4 + 1] = k * Math.sin(a); ONDA[o * 4 + 2] = k * w[2]; ONDA[o * 4 + 3] = w[3];
     SUMA += w[4];
   }
-  var AMP = new Float64Array(NO);
+  var AMP = new Float64Array(NO), AMPt = new Float64Array(NO);
   for (o = 0; o < NO; o++) AMP[o] = ONDAS[o][4] * 0.5 / SUMA;
-  // Deformación lenta del dominio, para que no haya rayas ni retícula
-  var DW = 80, DK1 = 2 * Math.PI / 980, DK2 = 2 * Math.PI / 1130, DV1 = 0.05, DV2 = 0.037;
+  // Deformación del dominio, para que no haya rayas ni retícula
+  var DW = 90, DK1 = 2 * Math.PI / 980, DK2 = 2 * Math.PI / 1130, DV1 = 0.16, DV2 = 0.12;
+
+  // Tela: resorte a casa, acople a los 4 vecinos (onda amortiguada), agarre
+  var HF = 1 / 300, TK = 40, TC = 2400, TV = 18, TD = 9, TQ = 0.35;  // TQ: distancia mínima entre vecinos, en pasos
+  var KG = 100000, DG = 440, AG_R = 5, AG_K = 3, PINZA = 0.42, AG_T = 0.5, LIM = 0.4, MARGEN = 8;
 
   // Colores: tramo gris→azul→tinta, interpolado en OKLab
-  var PASOS = 8, NL = 2 * PASOS + 1, NA = 6, COLOR = [];
+  var PASOS = 8, NL = 2 * PASOS + 1, NA = 6, COLOR = [], NOD = 0xffff;
   function lin(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
   function gam(c) { c = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055; return Math.round(Math.max(0, Math.min(1, c)) * 255); }
   function lab(h) {
@@ -93,23 +99,24 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
 
   // Estado de la grilla (arreglos tipados, sin asignaciones por cuadro)
   var W = 0, H = 0, dpr = 1, paso = 24, cx = 0, cy = 0, esc = 1, cols = 0, filas = 0, n = 0, cap = 0;
-  var px, py, val, est, rad, mR, aN, llave, orden, cuenta = new Int32Array(NL * NA + 1);
+  var px, py, val, est, rad, fC, meta, vis, pop, llave, orden, ox, oy, vx, vy, ax, ay, tX, tY, tRx, tRy, cuenta = new Int32Array(NL * NA + 1);
   var sembrar = true, tiempo = 0, edad = 0, umbral = U_INICIO;
 
   // El claro: dos elipses alrededor de la marca (adentro vacío, afuera la grilla entera)
+  var eX = 0, eY = 0, ea1 = 1, eb1 = 1, ea2 = 1, eb2 = 1;
+  function claro(x, y) {
+    var dx = x - eX, dy = y - eY;
+    if (dx > ea2 || dx < -ea2 || dy > eb2 || dy < -eb2) return 1;
+    var e1 = Math.sqrt(dx * dx / (ea1 * ea1) + dy * dy / (eb1 * eb1)), e2 = Math.sqrt(dx * dx / (ea2 * ea2) + dy * dy / (eb2 * eb2)), f;
+    if (e1 <= 1) return 0; if (e2 >= 1) return 1;
+    f = (1 - 1 / e1) / (1 / e2 - 1 / e1); return f * f * (3 - 2 * f);
+  }
   function medir() {
-    var r = marca.getBoundingClientRect();
-    var mx = (r.left + r.right) / 2, my = (r.top + r.bottom) / 2, hw = r.width / 2, hh = r.height / 2;
+    var r = marca.getBoundingClientRect(), hw = r.width / 2, hh = r.height / 2;
     var m = Math.max(0.7, Math.min(1, W / 1000));  // en pantallas angostas, un claro más ceñido
-    var a1 = hw + (CLARO_IN + 12) * m, b1 = hh + (CLARO_IN + 6) * m, a2 = hw + (CLARO_OUT + 20) * m, b2 = hh + (CLARO_OUT + 10) * m;
-    for (var i = 0; i < n; i++) {
-      var dx = px[i] - mx, dy = py[i] - my, f;
-      var e1 = Math.sqrt(dx * dx / (a1 * a1) + dy * dy / (b1 * b1)), e2 = Math.sqrt(dx * dx / (a2 * a2) + dy * dy / (b2 * b2));
-      if (e1 <= 1) f = 0; else if (e2 >= 1) f = 1; else { f = (1 - 1 / e1) / (1 / e2 - 1 / e1); f = f * f * (3 - 2 * f); }
-      // se achica primero; la opacidad cede solo al final, para no inventar grises
-      mR[i] = 0.2 + 0.8 * f;
-      aN[i] = Math.round(Math.min(1, 1.8 * f) * NA);
-    }
+    eX = (r.left + r.right) / 2; eY = (r.top + r.bottom) / 2;
+    ea1 = hw + (CLARO_IN + 12) * m; eb1 = hh + (CLARO_IN + 6) * m; ea2 = hw + (CLARO_OUT + 20) * m; eb2 = hh + (CLARO_OUT + 10) * m;
+    for (var i = 0; i < n; i++) fC[i] = claro(px[i], py[i]);
   }
 
   function construir() {
@@ -120,18 +127,23 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
     paso = W >= 1024 ? 24 : W >= 640 ? 22 : 20;
     cx = W / 2; cy = H / 2;
     esc = Math.max(0.62, Math.min(1.3, Math.sqrt(W * H) / 1150));
-    var mx = Math.ceil((cx + R2) / paso), my = Math.ceil((cy + R2) / paso);
+    // margen fuera de la pantalla: la tela estirada nunca deja ver el borde; el último anillo queda fijo
+    var mx = Math.ceil((cx + R3) / paso) + MARGEN, my = Math.ceil((cy + R3) / paso) + MARGEN;
     cols = 2 * mx + 1; filas = 2 * my + 1; n = cols * filas;
     if (n > cap) {
       cap = Math.ceil(n * 1.25);
-      px = new Float32Array(cap); py = new Float32Array(cap); val = new Float32Array(cap); est = new Float32Array(cap);
-      rad = new Float32Array(cap); mR = new Float32Array(cap); aN = new Uint8Array(cap); llave = new Uint16Array(cap); orden = new Int32Array(cap);
+      px = new Float32Array(cap); py = new Float32Array(cap); val = new Float32Array(cap); est = new Float32Array(cap); rad = new Float32Array(cap);
+      fC = new Float32Array(cap); meta = new Uint8Array(cap); vis = new Uint8Array(cap); pop = new Float32Array(cap); llave = new Uint16Array(cap); orden = new Int32Array(cap);
+      ox = new Float32Array(cap); oy = new Float32Array(cap); vx = new Float32Array(cap); vy = new Float32Array(cap); ax = new Float32Array(cap); ay = new Float32Array(cap);
+      tX = new Float32Array(cap); tY = new Float32Array(cap); tRx = new Float32Array(cap); tRy = new Float32Array(cap);
     }
     for (var f = 0, i = 0; f < filas; f++) {
       var y = Math.round((cy + (f - my) * paso) * dpr) / dpr;
       for (var c = 0; c < cols; c++, i++) { px[i] = Math.round((cx + (c - mx) * paso) * dpr) / dpr; py[i] = y; }
     }
     medir();
+    soltarTela(); reposar();
+    vis.fill(0); pop.fill(9);
     sembrar = true;
   }
 
@@ -140,36 +152,129 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
   function apuntar(x, y) { pAct = true; pX = x; pY = y; tMov = performance.now(); }
   function soltar() { pAct = false; }
 
+  // Tela: agarre en G, arrastre hacia el puntero suavizado (sX, sY); kX, kY: el centro tomado
+  var tela = false, agarre = false, gX = 0, gY = 0, sX = 0, sY = 0, kX = 0, kY = 0, tAg = 0, rampa = 0, acum = 0;
+  function agarrar(x, y) {
+    if (quieto || !n) return;
+    // cada punto recuerda dónde estaba respecto de G
+    for (var i = 0; i < n; i++) { tX[i] = ox[i]; tY[i] = oy[i]; tRx[i] = px[i] + ox[i] - x; tRy[i] = py[i] + oy[i] - y; }
+    gX = sX = kX = pX = x; gY = sY = kY = pY = y; tAg = 0; rampa = 0; agarre = tela = true;
+    raiz.classList.add("tira");
+  }
+  function soltarTela() { if (agarre) { agarre = false; raiz.classList.remove("tira"); } }
+  function reposar() { ox.fill(0); oy.fill(0); vx.fill(0); vy.fill(0); tela = false; acum = 0; }
+
+  function tope(v, m) { return v > m ? m : v < -m ? -m : v; }
+  function subpaso() {
+    var i, j, k, c, f, X, Y, q, w, l = cols, ks = 1 - Math.exp(-HF / 0.045), Q = TQ * paso;
+    sX += (pX - sX) * ks; sY += (pY - sY) * ks;
+    for (f = 1; f < filas - 1; f++) {
+      for (c = 1, i = f * l + 1; c < l - 1; c++, i++) {
+        X = ox[i]; Y = oy[i];
+        ax[i] = TC * (ox[i - 1] + ox[i + 1] + ox[i - l] + ox[i + l] - 4 * X) + TV * (vx[i - 1] + vx[i + 1] + vx[i - l] + vx[i + l] - 4 * vx[i]) - TK * X - TD * vx[i];
+        ay[i] = TC * (oy[i - 1] + oy[i + 1] + oy[i - l] + oy[i + l] - 4 * Y) + TV * (vy[i - 1] + vy[i + 1] + vy[i - l] + vy[i + l] - 4 * vy[i]) - TK * Y - TD * vy[i];
+      }
+    }
+    if (agarre) {
+      // tirón con límite elástico: se puede llevar lejos, pero cada vez cuesta más
+      var dx = sX - gX, dy = sY - gY, d = Math.sqrt(dx * dx + dy * dy), L = LIM * Math.min(W, H);
+      q = L / (d + L); dx *= q; dy *= q; d *= q; kX = gX + dx; kY = gY + dy;
+      // cuanto más lejos, más tela se toma: el estiramiento nunca pliega la grilla
+      var R = Math.max(AG_R * paso, AG_K * d), iR = 1 / (R * R), iP = 1 / (AG_R * AG_R * paso * paso), p = PINZA * rampa;
+      for (f = 1; f < filas - 1; f++) {
+        for (c = 1, i = f * l + 1; c < l - 1; c++, i++) {
+          X = tRx[i]; Y = tRy[i]; q = X * X + Y * Y;
+          w = 1 - q * iR; if (w <= 0) continue;
+          w *= w * w; q = 1 - q * iP; q = q > 0 ? p * q : 0;  // q: pinza, hacia G
+          // resorte implícito: estable aunque sea duro
+          var kg = KG * w, e = 1 + HF * DG * w + HF * HF * kg, U = vx[i], V = vy[i];
+          ax[i] = ((U + HF * (ax[i] + kg * (tX[i] + w * dx - q * X - ox[i]))) / e - U) / HF;
+          ay[i] = ((V + HF * (ay[i] + kg * (tY[i] + w * dy - q * Y - oy[i]))) / e - V) / HF;
+        }
+      }
+    }
+    var mo = 0, mv = 0, OM = 0.8 * Math.min(W, H);
+    for (f = 1; f < filas - 1; f++) {
+      for (c = 1, i = f * l + 1; c < l - 1; c++, i++) {
+        X = vx[i] = tope(vx[i] + HF * ax[i], 12000); Y = vy[i] = tope(vy[i] + HF * ay[i], 12000);
+        mv = Math.max(mv, Math.abs(X) + Math.abs(Y));
+        X = ox[i] = tope(ox[i] + HF * X, OM); Y = oy[i] = tope(oy[i] + HF * Y, OM);
+        mo = Math.max(mo, Math.abs(X) + Math.abs(Y));
+      }
+    }
+    // red de seguridad: ningún vecino (tampoco en diagonal) a menos de TQ pasos
+    if (mo > Q) for (f = 1; f < filas - 2; f++) {
+      for (c = 2, i = f * l + 2; c < l - 2; c++, i++) {
+        for (k = 0; k < 4; k++) {
+          j = i + (k ? l + k - 2 : 1);
+          var ex = px[j] + ox[j] - px[i] - ox[i], ey = py[j] + oy[j] - py[i] - oy[i]; q = ex * ex + ey * ey;
+          if (q < Q * Q && q > 1e-6) { q = Math.sqrt(q); q = 0.5 * (Q - q) / q; ex *= q; ey *= q; ox[i] -= ex; oy[i] -= ey; ox[j] += ex; oy[j] += ey; }
+        }
+      }
+    }
+    if (!(mo < 1e5 && mv < 1e6)) { reposar(); soltarTela(); return 0; }  // nunca un NaN
+    return mo + mv * 0.02;
+  }
+  function fisica(dt) {
+    var q = Math.min(1, (tAg += dt) / AG_T), m = 1, k = 0;
+    rampa = q * q * (3 - 2 * q); acum += dt;
+    while (acum >= HF && k < 14) { m = subpaso(); acum -= HF; k++; if (!tela) return; }
+    if (!agarre && m < 0.03) reposar();  // en reposo, la tela no cuesta nada
+  }
+
   function calcular(dt) {
     var t = tiempo, inv = 1 / esc, i, o, x, y, qx, qy, s;
-    var kE = sembrar ? 1 : 1 - Math.exp(-dt / TAU);
+    var kE = 1 - Math.exp(-dt / TAU);
     var hay = fuerza > 0.002, R2b = BUMP_R * BUMP_R, B = BUMP_B * fuerza;
-    var d1 = t * DV1, d2 = t * DV2;
+    var d1 = t * DV1, d2 = t * DV2, m = 3 * paso, x1 = W + m, y1 = H + m;
+    for (o = 0; o < NO; o++) AMPt[o] = AMP[o] * (1 + RESP * Math.sin(t * ONDAS[o][5] + o * 1.9));  // amplitudes que respiran
     for (i = 0; i < n; i++) {
+      var ex = px[i] + ox[i], ey = py[i] + oy[i], v = (vis[i] & 1) << 1;
+      // solo lo que puede verse (la tela trae puntos de fuera)
+      if (ex < -m || ex > x1 || ey < -m || ey > y1) { vis[i] = v; continue; }
+      vis[i] = v | 1;
       x = (px[i] - cx) * inv; y = (py[i] - cy) * inv;
       qx = x + DW * Math.sin(y * DK1 + d1 + 1.7);
       qy = y + DW * Math.sin(x * DK2 - d2 + 4.1);
       s = 0.5;
-      for (o = 0; o < NO; o++) s += AMP[o] * Math.sin(ONDA[o * 4] * qx + ONDA[o * 4 + 1] * qy - ONDA[o * 4 + 2] * inv * t + ONDA[o * 4 + 3]);
+      for (o = 0; o < NO; o++) s += AMPt[o] * Math.sin(ONDA[o * 4] * qx + ONDA[o * 4 + 1] * qy - ONDA[o * 4 + 2] * inv * t + ONDA[o * 4 + 3]);
       if (hay) {
-        x = px[i] - bX; y = py[i] - bY; qx = x * x + y * y;
+        x = ex - bX; y = ey - bY; qx = x * x + y * y;
         if (qx < R2b) { qx = 1 - qx / R2b; s += B * qx * qx; }
       }
       val[i] = s;
     }
     // Distancia al umbral, en px, por diferencias centrales entre vecinos
-    var h = BANDA * paso, u = umbral;
+    var h = BANDA * paso, hy = HIST * paso, u = umbral, prof = 1 / (HONDO * paso);
     cuenta.fill(0);
     for (var f = 0; f < filas; f++) {
       for (var c = 0; c < cols; c++) {
         i = f * cols + c;
+        if (!(vis[i] & 1)) { llave[i] = NOD; continue; }
         var iz = c > 0 ? i - 1 : i, de = c < cols - 1 ? i + 1 : i, ar = f > 0 ? i - cols : i, ab = f < filas - 1 ? i + cols : i;
         var gx = (val[de] - val[iz]) / ((de - iz) * paso), gy = (val[ab] - val[ar]) / ((ab - ar) / cols * paso);
-        var d = (val[i] - u) / Math.sqrt(gx * gx + gy * gy + 1e-12);
-        var meta = d > h ? 2 : d < -h ? 0 : 1;
-        var e = est[i] += (meta - est[i]) * kE;
-        rad[i] = (e <= 1 ? R0 + (R1 - R0) * e : R1 + (R2 - R1) * (e - 1)) * mR[i];
-        if (aN[i]) { var k = Math.round(e * PASOS) * NA + aN[i] - 1; llave[i] = k; cuenta[k + 1]++; }
+        var g = 1 / Math.sqrt(gx * gx + gy * gy + 1e-12), m0 = meta[i], d = (val[i] - u) * g;
+        // con histéresis (en distancia y en valor): ningún punto ni islote titila
+        var mt = d + (m0 > 1 ? HV : -HV) * g > h + (m0 > 1 ? -hy : hy) ? 2 : d + (m0 < 1 ? -HV : HV) * g < -h - (m0 < 1 ? -hy : hy) ? 0 : 1;
+        var nuevo = sembrar || !(vis[i] & 2);
+        if (mt > 1 && m0 < 2 && !nuevo) pop[i] = 0; else if (nuevo) pop[i] = 9;
+        meta[i] = mt;
+        var e = est[i] = nuevo ? mt : est[i] + (mt - est[i]) * kE;
+        var r;
+        if (e <= 1) r = R0 + (R1 - R0) * e;
+        else {
+          s = (d - h) * prof; s = s < 0 ? 0 : s > 1 ? 1 : s;
+          r = R1 + (R2 + (R3 - R2) * s - R1) * (e - 1);
+          if (pop[i] < 1) { x = pop[i] / POP_T; r += POP_A * x * Math.exp(1 - x); }
+        }
+        if (pop[i] < 1) pop[i] += dt;
+        // el claro, medido donde el punto está ahora
+        var fc = fC[i], ex = px[i] + ox[i], ey = py[i] + oy[i];
+        if (tela && ox[i] * ox[i] + oy[i] * oy[i] > 0.09) fc = claro(ex, ey);
+        rad[i] = r * (0.2 + 0.8 * fc);
+        var an = Math.round(Math.min(1, 1.8 * fc) * NA);
+        if (an && ex > -6 && ex < W + 6 && ey > -6 && ey < H + 6) { var k = Math.round(Math.min(2, e) * PASOS) * NA + an - 1; llave[i] = k; cuenta[k + 1]++; }
+        else llave[i] = NOD;
       }
     }
     sembrar = false;
@@ -179,7 +284,7 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
   function dibujar() {
     var i, k, nk = NL * NA;
     for (k = 1; k <= nk; k++) cuenta[k] += cuenta[k - 1];
-    for (i = 0; i < n; i++) if (aN[i]) orden[cuenta[llave[i]]++] = i;
+    for (i = 0; i < n; i++) if (llave[i] !== NOD) orden[cuenta[llave[i]]++] = i;
     // tras el reparto, cuenta[k] marca el fin del grupo k
     ctx.clearRect(0, 0, W, H);
     var ini = 0, ultimoNivel = -1;
@@ -191,7 +296,7 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
         ctx.globalAlpha = (k % NA + 1) / NA;
         ctx.beginPath();
         for (var j = ini; j < fin; j++) {
-          i = orden[j]; var x = px[i], y = py[i], r = rad[i];
+          i = orden[j]; var x = px[i] + ox[i], y = py[i] + oy[i], r = rad[i];
           ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, DOSPI);
         }
         ctx.fill();
@@ -213,12 +318,15 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
     if (sucio) { construir(); sucio = false; }
     tiempo += dt; edad += dt;
     var p = Math.min(1, edad / INTRO), q = 1 - p;
-    umbral = UMBRAL + (U_INICIO - UMBRAL) * q * q * q;
-    if (pAct && ahora - tMov > 2500) pAct = false;  // puntero quieto: el campo se relaja
+    umbral = UMBRAL + (U_INICIO - UMBRAL) * q * q * q + U_OSC * p * Math.sin(tiempo * 0.19);
+    if (pAct && !agarre && ahora - tMov > 2500) pAct = false;  // puntero quieto: el campo se relaja
     var kp = 1 - Math.exp(-dt / 0.09);
-    if (pAct && fuerza < 0.01) { bX = pX; bY = pY; }
-    bX += (pX - bX) * kp; bY += (pY - bY) * kp;
+    // al tirar, el bulto acompaña al parche tomado
+    var qX = agarre ? kX : pX, qY = agarre ? kY : pY;
+    if (pAct && fuerza < 0.01) { bX = qX; bY = qY; }
+    bX += (qX - bX) * kp; bY += (qY - bY) * kp;
     fuerza += ((pAct ? 1 : 0) - fuerza) * (1 - Math.exp(-dt / (pAct ? 0.16 : 0.2)));
+    if (tela) fisica(dt);
     calcular(dt); dibujar();
     carga = carga * 0.95 + (performance.now() - t0) * 0.05;
     if (!lento && carga > 12) lento = true; else if (lento && carga < 5) lento = false;
@@ -226,10 +334,10 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
   function arrancar() { if (!raf && !document.hidden) { ultimo = performance.now(); raf = requestAnimationFrame(cuadro); } }
   function parar() { if (raf) cancelAnimationFrame(raf); raf = 0; }
 
-  // Movimiento reducido: un instante fijo y compuesto, sin bucle
+  // Movimiento reducido: un instante fijo y compuesto, sin bucle ni tela
   var mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
   var quieto = !!(mq && mq.matches);
-  function fijo() { construir(); tiempo = T_QUIETO; umbral = UMBRAL; fuerza = 0; edad = INTRO; calcular(0); dibujar(); }
+  function fijo() { construir(); tiempo = T_QUIETO; umbral = UMBRAL + U_OSC * Math.sin(T_QUIETO * 0.19); fuerza = 0; edad = INTRO; calcular(0); dibujar(); }
 
   function alCambiar() {
     if (quieto) { fijo(); return; }
@@ -243,22 +351,37 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
   });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (n) { medir(); if (quieto) { calcular(0); dibujar(); } } });
 
-  document.addEventListener("visibilitychange", function () { if (document.hidden) parar(); else if (!quieto) arrancar(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) { soltarTela(); parar(); } else if (!quieto) arrancar(); });
   if (mq) {
-    var cambio = function () { quieto = mq.matches; if (quieto) { parar(); fijo(); } else { edad = INTRO; arrancar(); } };
+    var cambio = function () { quieto = mq.matches; if (quieto) { soltarTela(); parar(); fijo(); } else { edad = INTRO; arrancar(); } };
     if (mq.addEventListener) mq.addEventListener("change", cambio); else if (mq.addListener) mq.addListener(cambio);
   }
 
   // Puntero: mouse y lápiz por pointer events; el dedo por touch events (siguen llegando aunque el navegador tome el gesto)
-  var tactil = "ontouchstart" in window, pas = { passive: true };
-  window.addEventListener("pointermove", function (e) { if (!(tactil && e.pointerType === "touch")) apuntar(e.clientX, e.clientY); }, pas);
-  window.addEventListener("pointerdown", function (e) { if (!(tactil && e.pointerType === "touch")) apuntar(e.clientX, e.clientY); }, pas);
-  window.addEventListener("pointerup", function (e) { if (e.pointerType === "touch" && !tactil) soltar(); }, pas);
-  window.addEventListener("pointercancel", function (e) { if (e.pointerType !== "mouse" && !tactil) soltar(); }, pas);
-  window.addEventListener("pointerout", function (e) { if (!e.relatedTarget && e.pointerType !== "touch") soltar(); }, pas);
-  window.addEventListener("blur", soltar);
+  var tactil = "ontouchstart" in window, pas = { passive: true }, mac = /Mac/.test(navigator.platform || "");
+  function dedo(e) { return tactil && e.pointerType === "touch"; }
+  window.addEventListener("pointermove", function (e) {
+    if (dedo(e)) return;
+    apuntar(e.clientX, e.clientY);
+    if (agarre && !(e.buttons & 1)) soltarTela();  // se soltó fuera de la ventana
+  }, pas);
+  window.addEventListener("pointerdown", function (e) {
+    if (dedo(e)) return;
+    apuntar(e.clientX, e.clientY);
+    if (e.button === 0 && !(mac && e.ctrlKey)) agarrar(e.clientX, e.clientY);  // solo el botón principal
+  }, pas);
+  window.addEventListener("pointerup", function (e) { if (dedo(e)) return; if (e.button === 0) soltarTela(); if (e.pointerType === "touch") soltar(); }, pas);
+  window.addEventListener("pointercancel", function (e) { if (dedo(e)) return; soltarTela(); if (e.pointerType !== "mouse") soltar(); }, pas);
+  window.addEventListener("pointerout", function (e) { if (!e.relatedTarget && e.pointerType !== "touch" && !agarre) soltar(); }, pas);
+  window.addEventListener("contextmenu", soltarTela, pas);
+  window.addEventListener("blur", function () { soltarTela(); soltar(); });
   if (tactil) {
-    var toque = function (e) { var t = e.touches[0]; if (t) apuntar(t.clientX, t.clientY); else soltar(); };
+    // un dedo agarra; un segundo dedo suelta (el zoom manda)
+    var toque = function (e) {
+      var t = e.touches[0];
+      if (e.touches.length !== 1) soltarTela(); else if (e.type === "touchstart") agarrar(t.clientX, t.clientY);
+      if (t) apuntar(t.clientX, t.clientY); else soltar();
+    };
     window.addEventListener("touchstart", toque, pas); window.addEventListener("touchmove", toque, pas);
     window.addEventListener("touchend", toque, pas); window.addEventListener("touchcancel", toque, pas);
   }
