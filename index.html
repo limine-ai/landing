@@ -24,7 +24,7 @@
 :root { --ink: #0E1116; --gray-400: #7A8189; --gray-200: #C7CBD1; --paper: #F2F3F5; --accent: #45627E; --paso: 24px; }
 @media (max-width: 1023px) { :root { --paso: 22px; } }
 @media (max-width: 639px) { :root { --paso: 20px; } }
-html, body { margin: 0; padding: 0; overflow: hidden; overscroll-behavior: none; background: var(--paper); }
+html, body { margin: 0; padding: 0; overflow: hidden; overscroll-behavior: none; touch-action: pinch-zoom; background: var(--paper); }
 html { height: 100vh; height: 100dvh; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { height: 100%; color: var(--ink); font-family: "Archivo", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; cursor: default; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 /* Sin JS: la misma grilla en CSS, con el claro alrededor de la marca */
@@ -153,13 +153,15 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
   function soltar() { pAct = false; }
 
   // Tela: agarre en G, arrastre hacia el puntero suavizado (sX, sY); kX, kY: el centro tomado
-  var tela = false, agarre = false, gX = 0, gY = 0, sX = 0, sY = 0, kX = 0, kY = 0, tAg = 0, rampa = 0, acum = 0;
-  function agarrar(x, y) {
-    if (quieto || !n) return;
+  var tela = false, agarre = false, gX = 0, gY = 0, sX = 0, sY = 0, kX = 0, kY = 0, tAg = 0, rampa = 0, acum = 0, agDedo = false;
+  function agarrar(x, y, porDedo) {
+    if (!n) return;
+    agDedo = !!porDedo;
     // cada punto recuerda dónde estaba respecto de G
     for (var i = 0; i < n; i++) { tX[i] = ox[i]; tY[i] = oy[i]; tRx[i] = px[i] + ox[i] - x; tRy[i] = py[i] + oy[i] - y; }
     gX = sX = kX = pX = x; gY = sY = kY = pY = y; tAg = 0; rampa = 0; agarre = tela = true;
     raiz.classList.add("tira");
+    if (quieto) arrancar();  // sin deriva: el bucle corre solo mientras la tela se mueve
   }
   function soltarTela() { if (agarre) { agarre = false; raiz.classList.remove("tira"); } }
   function reposar() { ox.fill(0); oy.fill(0); vx.fill(0); vy.fill(0); tela = false; acum = 0; }
@@ -167,12 +169,13 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
   function tope(v, m) { return v > m ? m : v < -m ? -m : v; }
   function subpaso() {
     var i, j, k, c, f, X, Y, q, w, l = cols, ks = 1 - Math.exp(-HF / 0.045), Q = TQ * paso;
+    var td = quieto ? 14 : TD, tv = quieto ? TV * 2 : TV;  // con movimiento reducido vuelve sin rebote
     sX += (pX - sX) * ks; sY += (pY - sY) * ks;
     for (f = 1; f < filas - 1; f++) {
       for (c = 1, i = f * l + 1; c < l - 1; c++, i++) {
         X = ox[i]; Y = oy[i];
-        ax[i] = TC * (ox[i - 1] + ox[i + 1] + ox[i - l] + ox[i + l] - 4 * X) + TV * (vx[i - 1] + vx[i + 1] + vx[i - l] + vx[i + l] - 4 * vx[i]) - TK * X - TD * vx[i];
-        ay[i] = TC * (oy[i - 1] + oy[i + 1] + oy[i - l] + oy[i + l] - 4 * Y) + TV * (vy[i - 1] + vy[i + 1] + vy[i - l] + vy[i + l] - 4 * vy[i]) - TK * Y - TD * vy[i];
+        ax[i] = TC * (ox[i - 1] + ox[i + 1] + ox[i - l] + ox[i + l] - 4 * X) + tv * (vx[i - 1] + vx[i + 1] + vx[i - l] + vx[i + l] - 4 * vx[i]) - TK * X - td * vx[i];
+        ay[i] = TC * (oy[i - 1] + oy[i + 1] + oy[i - l] + oy[i + l] - 4 * Y) + tv * (vy[i - 1] + vy[i + 1] + vy[i - l] + vy[i + l] - 4 * vy[i]) - TK * Y - td * vy[i];
       }
     }
     if (agarre) {
@@ -316,7 +319,8 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
     if (dt > 0.05) dt = 0.05;
     var t0 = performance.now();
     if (sucio) { construir(); sucio = false; }
-    tiempo += dt; edad += dt;
+    if (!quieto) tiempo += dt;
+    edad += dt;
     var p = Math.min(1, edad / INTRO), q = 1 - p;
     umbral = UMBRAL + (U_INICIO - UMBRAL) * q * q * q + U_OSC * p * Math.sin(tiempo * 0.19);
     if (pAct && !agarre && ahora - tMov > 2500) pAct = false;  // puntero quieto: el campo se relaja
@@ -325,16 +329,17 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
     var qX = agarre ? kX : pX, qY = agarre ? kY : pY;
     if (pAct && fuerza < 0.01) { bX = qX; bY = qY; }
     bX += (qX - bX) * kp; bY += (qY - bY) * kp;
-    fuerza += ((pAct ? 1 : 0) - fuerza) * (1 - Math.exp(-dt / (pAct ? 0.16 : 0.2)));
+    fuerza += ((pAct && !quieto ? 1 : 0) - fuerza) * (1 - Math.exp(-dt / (pAct ? 0.16 : 0.2)));
     if (tela) fisica(dt);
     calcular(dt); dibujar();
+    if (quieto && !tela) { parar(); return; }
     carga = carga * 0.95 + (performance.now() - t0) * 0.05;
     if (!lento && carga > 12) lento = true; else if (lento && carga < 5) lento = false;
   }
   function arrancar() { if (!raf && !document.hidden) { ultimo = performance.now(); raf = requestAnimationFrame(cuadro); } }
   function parar() { if (raf) cancelAnimationFrame(raf); raf = 0; }
 
-  // Movimiento reducido: un instante fijo y compuesto, sin bucle ni tela
+  // Movimiento reducido: un instante fijo y compuesto, sin deriva; la tela solo responde a la mano
   var mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
   var quieto = !!(mq && mq.matches);
   function fijo() { construir(); tiempo = T_QUIETO; umbral = UMBRAL + U_OSC * Math.sin(T_QUIETO * 0.19); fuerza = 0; edad = INTRO; calcular(0); dibujar(); }
@@ -351,7 +356,7 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
   });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (n) { medir(); if (quieto) { calcular(0); dibujar(); } } });
 
-  document.addEventListener("visibilitychange", function () { if (document.hidden) { soltarTela(); parar(); } else if (!quieto) arrancar(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) { soltarTela(); parar(); } else if (!quieto || tela) arrancar(); });
   if (mq) {
     var cambio = function () { quieto = mq.matches; if (quieto) { soltarTela(); parar(); fijo(); } else { edad = INTRO; arrancar(); } };
     if (mq.addEventListener) mq.addEventListener("change", cambio); else if (mq.addListener) mq.addListener(cambio);
@@ -363,7 +368,7 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
   window.addEventListener("pointermove", function (e) {
     if (dedo(e)) return;
     apuntar(e.clientX, e.clientY);
-    if (agarre && !(e.buttons & 1)) soltarTela();  // se soltó fuera de la ventana
+    if (agarre && !agDedo && e.pointerType === "mouse" && !e.buttons) soltarTela();  // se soltó fuera de la ventana
   }, pas);
   window.addEventListener("pointerdown", function (e) {
     if (dedo(e)) return;
@@ -373,13 +378,13 @@ h1 span { letter-spacing: -0.01em; margin-left: .22em; font-size: 1.05em; }
   window.addEventListener("pointerup", function (e) { if (dedo(e)) return; if (e.button === 0) soltarTela(); if (e.pointerType === "touch") soltar(); }, pas);
   window.addEventListener("pointercancel", function (e) { if (dedo(e)) return; soltarTela(); if (e.pointerType !== "mouse") soltar(); }, pas);
   window.addEventListener("pointerout", function (e) { if (!e.relatedTarget && e.pointerType !== "touch" && !agarre) soltar(); }, pas);
-  window.addEventListener("contextmenu", soltarTela, pas);
+  window.addEventListener("contextmenu", function () { if (!agDedo) soltarTela(); }, pas);  // el toque largo no suelta
   window.addEventListener("blur", function () { soltarTela(); soltar(); });
   if (tactil) {
     // un dedo agarra; un segundo dedo suelta (el zoom manda)
     var toque = function (e) {
       var t = e.touches[0];
-      if (e.touches.length !== 1) soltarTela(); else if (e.type === "touchstart") agarrar(t.clientX, t.clientY);
+      if (e.touches.length !== 1) soltarTela(); else if (e.type === "touchstart") agarrar(t.clientX, t.clientY, true);
       if (t) apuntar(t.clientX, t.clientY); else soltar();
     };
     window.addEventListener("touchstart", toque, pas); window.addEventListener("touchmove", toque, pas);
